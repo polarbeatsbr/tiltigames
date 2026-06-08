@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Pixel Venom</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background:#000;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-height:100dvh;
+  font-family:'Courier New',monospace;
+  touch-action:none; overflow:hidden; user-select:none;
+}
+
+/* ── SCREENS ── */
+.screen {
+  position:fixed; inset:0;
+  display:none; flex-direction:column; align-items:center; justify-content:center;
+  gap:14px; z-index:10;
+}
+.screen.active { display:flex; }
+
+/* ── TITLE ── */
+#screen-title { background:#000; }
+#logo-canvas {
+  image-rendering:pixelated;
+  filter:drop-shadow(0 0 10px #00ff66) drop-shadow(0 0 22px #00ff6688);
+}
+#screen-title h1 {
+  font-size:2.4rem; color:#00ff66; letter-spacing:6px; text-align:center; line-height:1.15;
+  text-shadow:0 0 20px #00ff66, 0 0 45px #00ff66;
+  animation:flicker 3s infinite;
+}
+.name-wrap { display:flex; flex-direction:column; align-items:center; gap:5px; }
+.name-wrap label { color:#555; font-size:.68rem; letter-spacing:3px; }
+#player-name {
+  background:#0a0a0a; border:2px solid #00ff66; color:#00ff66;
+  font-family:'Courier New',monospace; font-size:1.1rem; letter-spacing:3px;
+  text-align:center; text-transform:uppercase; padding:8px 16px; width:210px; outline:none;
+  box-shadow:0 0 10px #00ff6622;
+}
+#player-name::placeholder { color:#222; }
+#player-name:focus { box-shadow:0 0 18px #00ff6644; }
+.btn-row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+.btn-p {
+  background:#00ff66; color:#000; border:none;
+  padding:13px 34px; font-size:1rem; font-family:inherit; font-weight:bold;
+  letter-spacing:3px; cursor:pointer; animation:blink-btn 1s step-start infinite;
+}
+.btn-s {
+  background:transparent; color:#00ff66; border:2px solid #00ff6666;
+  padding:11px 20px; font-size:.85rem; font-family:inherit; letter-spacing:2px; cursor:pointer;
+}
+.btn-s:active { background:#00ff6615; }
+
+/* ── LEADERBOARD ── */
+#screen-lb {
+  background:#000; padding:32px 16px 20px; justify-content:flex-start; overflow-y:auto;
+}
+#screen-lb h2 { color:#ff0; font-size:1.8rem; letter-spacing:5px; text-shadow:0 0 20px #ff0; }
+.lb-scroll { max-height:60dvh; overflow-y:auto; width:100%; max-width:340px; }
+#lb-table { width:100%; border-collapse:collapse; font-size:.78rem; }
+#lb-table th { color:#555; font-size:.62rem; letter-spacing:2px; padding:4px 8px; border-bottom:1px solid #1a1a1a; text-align:left; }
+#lb-table td { padding:5px 8px; border-bottom:1px solid #0f0f0f; color:#aaa; }
+#lb-table tr.gold td   { color:#ffd700; font-weight:bold; }
+#lb-table tr.silver td { color:#c0c0c0; }
+#lb-table tr.bronze td { color:#cd7f32; }
+#lb-table tr.me td     { color:#00ff66 !important; background:#00ff6608; }
+.rc { color:#333 !important; width:26px; }
+.sc { text-align:right; }
+.dc { color:#333 !important; font-size:.62rem; }
+#lb-empty { color:#2a2a2a; font-size:.8rem; letter-spacing:2px; padding:24px 0; }
+
+/* ── CONTINUE ── */
+#screen-continue { background:#000; }
+#go-text { font-size:2.8rem; color:#f00; letter-spacing:6px; text-shadow:0 0 20px #f00,0 0 50px #f00; animation:flicker 1.5s infinite; }
+#continue-text { font-size:1.5rem; color:#ff0; letter-spacing:4px; animation:blink-btn .6s step-start infinite; }
+#cd-number { font-size:7rem; font-weight:bold; line-height:1; text-shadow:0 0 30px currentColor,0 0 60px currentColor; transition:color .3s; }
+#credit-hint { color:#444; font-size:.7rem; letter-spacing:2px; margin-top:-6px; }
+.btn-tap { background:#ff0; color:#000; border:none; padding:14px 36px; font-size:1rem; font-family:inherit; font-weight:bold; letter-spacing:3px; cursor:pointer; margin-top:4px; }
+.btn-tap:active { opacity:.7; }
+.btn-giveup { background:transparent; color:#333; border:1px solid #222; padding:10px 28px; font-size:.8rem; font-family:inherit; letter-spacing:2px; cursor:pointer; }
+.btn-giveup:active { color:#666; }
+
+/* ── FINAL ── */
+#screen-final { background:#000; }
+#screen-final h2 { font-size:2.8rem; color:#f00; letter-spacing:6px; text-shadow:0 0 30px #f00; animation:flicker 1.5s infinite; }
+.fn { color:#555; font-size:.75rem; letter-spacing:2px; }
+.fs { color:#ff0; font-size:2.6rem; font-weight:bold; text-shadow:0 0 20px #ff0; }
+.fr { color:#00ff66; font-size:.88rem; letter-spacing:2px; }
+.fb { color:#0ff; font-size:.72rem; letter-spacing:2px; }
+
+/* ── HUD ── */
+#hud {
+  display:flex; align-items:center; justify-content:space-between;
+  width:300px; margin-bottom:5px; font-size:.78rem; letter-spacing:1px;
+}
+#hud .lbl { color:#333; font-size:.58rem; display:block; letter-spacing:1px; }
+#hud .val { color:#ff0; font-size:1rem; font-weight:bold; }
+#lives-wrap { display:flex; align-items:center; gap:1px; flex-wrap:wrap; justify-content:center; max-width:100px; }
+.heart { font-size:.95rem; line-height:1; }
+
+/* ── NOTIF ── */
+#notif {
+  position:fixed; top:28%; left:50%; transform:translateX(-50%);
+  font-size:1.4rem; font-weight:bold; letter-spacing:3px;
+  pointer-events:none; z-index:99; opacity:0; transition:opacity .25s;
+  white-space:nowrap;
+}
+
+/* ── SPEED BAR ── */
+#spd { display:flex; gap:2px; align-items:center; }
+.sd { width:4px; height:4px; border-radius:1px; background:#1a1a1a; transition:background .4s; }
+.sd.on { background:#ff0; }
+
+/* ── CANVAS ── */
+canvas#c { display:block; border:2px solid #00ff6655; image-rendering:pixelated; }
+
+/* ── DPAD ── */
+#dpad { display:grid; grid-template-areas:". up ." "left . right" ". down ."; gap:5px; margin-top:10px; }
+.db { width:54px; height:54px; background:#0a0a0a; border:2px solid #1a1a1a; color:#555; font-size:1.2rem; display:flex; align-items:center; justify-content:center; border-radius:6px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.db:active { border-color:#00ff66; color:#00ff66; }
+.db[data-dir="UP"]    { grid-area:up; }
+.db[data-dir="LEFT"]  { grid-area:left; }
+.db[data-dir="RIGHT"] { grid-area:right; }
+.db[data-dir="DOWN"]  { grid-area:down; }
+
+@keyframes flicker { 0%,90%,93%,100%{opacity:1} 91%{opacity:.2} }
+@keyframes blink-btn { 50%{opacity:.5} }
+
+.site-link {
+  color:#1a4a2a; font-size:.62rem; letter-spacing:2px;
+  text-decoration:none; margin-top:2px;
+  transition:color .2s;
+}
+.site-link:hover, .site-link:active { color:#00ff66; }
+</style>
+</head>
+<body>
+
+<div id="notif"></div>
+
+<!-- TITLE -->
+<div class="screen active" id="screen-title">
+  <canvas id="logo-canvas"></canvas>
+  <h1>PIXEL<br>VENOM</h1>
+  <div class="name-wrap">
+    <label for="player-name">SEU NOME</label>
+    <input id="player-name" type="text" maxlength="12" placeholder="JOGADOR" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="btn-row">
+    <button class="btn-p" id="btn-play">▶ JOGAR</button>
+    <button class="btn-s" id="btn-lb-open">🏆 RECORDES</button>
+  </div>
+  <a class="site-link" href="https://www.tiltigames.com.br" target="_blank">www.tiltigames.com.br</a>
+</div>
+
+<!-- LEADERBOARD -->
+<div class="screen" id="screen-lb">
+  <h2>🏆 TOP 20</h2>
+  <div class="lb-scroll">
+    <table id="lb-table">
+      <thead><tr><th>#</th><th>JOGADOR</th><th class="sc">PONTOS</th><th>DATA</th></tr></thead>
+      <tbody id="lb-body"></tbody>
+    </table>
+    <p id="lb-empty" style="display:none;text-align:center">NENHUM RECORDE AINDA</p>
+  </div>
+  <button class="btn-s" id="btn-lb-back" style="margin-top:12px">← VOLTAR</button>
+</div>
+
+<!-- CONTINUE -->
+<div class="screen" id="screen-continue">
+  <div id="go-text">VOCÊ MORREU</div>
+  <div id="continue-text">CONTINUAR?</div>
+  <div id="cd-number">9</div>
+  <div id="credit-hint">TOQUE PARA CONTINUAR</div>
+  <button class="btn-tap" id="btn-tap">▶ CONTINUAR</button>
+  <button class="btn-giveup" id="btn-giveup">DESISTIR</button>
+</div>
+
+<!-- FINAL -->
+<div class="screen" id="screen-final">
+  <h2>FIM DE JOGO</h2>
+  <p class="fn" id="final-name"></p>
+  <p class="fs" id="final-score">0</p>
+  <p class="fr" id="final-rank"></p>
+  <p class="fb" id="final-best"></p>
+  <div class="btn-row" style="margin-top:10px">
+    <button class="btn-p" id="btn-restart">▶ JOGAR NOVAMENTE</button>
+    <button class="btn-s" id="btn-lb-final">🏆 RECORDES</button>
+  </div>
+  <a class="site-link" href="https://www.tiltigames.com.br" target="_blank">www.tiltigames.com.br</a>
+</div>
+
+<!-- GAME HUD -->
+<div id="hud">
+  <div><span class="lbl">JOGADOR</span><span class="val" id="hud-name">---</span></div>
+  <div id="lives-wrap"></div>
+  <div style="text-align:right">
+    <span class="lbl">PONTOS</span>
+    <span class="val" id="score">0</span>
+  </div>
+</div>
+<canvas id="c"></canvas>
+<div id="dpad">
+  <button class="db" data-dir="UP">▲</button>
+  <button class="db" data-dir="LEFT">◀</button>
+  <button class="db" data-dir="RIGHT">▶</button>
+  <button class="db" data-dir="DOWN">▼</button>
+</div>
+
+<script>
+// ── PIXEL ART LOGO ─────────────────────────────────────────
+const ART = [
+  [0,0,0,1,1,2,2,1,1,0,0,0,0],
+  [0,0,1,2,2,2,2,2,2,1,0,0,0],
+  [0,1,2,2,2,2,2,2,2,2,1,0,0],
+  [1,2,2,2,3,2,2,2,3,2,2,1,0],
+  [1,2,4,4,2,2,2,2,2,4,4,1,0],
+  [1,2,2,2,2,2,2,2,2,2,2,1,0],
+  [1,2,4,4,2,2,2,2,2,4,4,1,0],
+  [1,2,7,7,2,2,2,2,7,7,2,1,0],
+  [1,2,7,8,2,2,2,2,7,8,2,1,0],
+  [1,2,7,7,2,2,2,2,7,7,2,1,0],
+  [1,2,2,2,2,2,2,2,2,2,2,1,0],
+  [0,1,2,2,2,2,2,2,2,2,1,0,0],
+  [0,0,1,1,2,2,2,2,1,1,0,0,0],
+  [0,0,0,1,2,2,2,1,0,0,0,0,0],
+  [0,0,0,0,5,5,5,0,0,0,0,0,0],
+  [0,0,0,0,5,0,5,0,0,0,0,0,0],
+];
+const ART_C = { 1:'#0c4020', 2:'#1db85a', 3:'#66ff99', 4:'#0e6632', 5:'#ff2222', 7:'#ddfff0', 8:'#001108' };
+const LC = 8; // px per logo cell
+const logoCanvas = document.getElementById('logo-canvas');
+logoCanvas.width  = ART[0].length * LC;
+logoCanvas.height = ART.length * LC;
+
+let tongueOn = true;
+function drawLogo(t) {
+  const lx = logoCanvas.getContext('2d');
+  lx.clearRect(0, 0, logoCanvas.width, logoCanvas.height);
+  ART.forEach((row, y) => row.forEach((c, x) => {
+    if (!c || (c === 5 && !t)) return;
+    lx.fillStyle = ART_C[c];
+    lx.fillRect(x*LC, y*LC, LC, LC);
+  }));
+}
+drawLogo(true);
+setInterval(() => {
+  tongueOn = !tongueOn;
+  if (document.getElementById('screen-title').classList.contains('active')) drawLogo(tongueOn);
+}, 500);
+
+// ── ROUNDRECT POLYFILL ──────────────────────────────────────
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r) {
+    this.beginPath();
+    this.moveTo(x+r,y); this.arcTo(x+w,y,x+w,y+h,r);
+    this.arcTo(x+w,y+h,x,y+h,r); this.arcTo(x,y+h,x,y,r);
+    this.arcTo(x,y,x+w,y,r); this.closePath();
+  };
+}
+
+// ── REFS ───────────────────────────────────────────────────
+const canvas    = document.getElementById('c');
+const ctx       = canvas.getContext('2d');
+const scoreEl   = document.getElementById('score');
+const livesWrap = document.getElementById('lives-wrap');
+const cdNum     = document.getElementById('cd-number');
+const notifEl   = document.getElementById('notif');
+const screens   = {
+  title:    document.getElementById('screen-title'),
+  lb:       document.getElementById('screen-lb'),
+  continue: document.getElementById('screen-continue'),
+  final:    document.getElementById('screen-final'),
+};
+
+// ── CONSTS ─────────────────────────────────────────────────
+const CELL       = 20;
+const LIFE_EVERY = 300;
+const CD_START   = 9;
+function calcMs(s) { return Math.max(80, 150 - Math.floor(s / 100) * 7); }
+
+// ── STATE ──────────────────────────────────────────────────
+let COLS, ROWS, W, H;
+let snake, dir, nextDir, food;
+let score = 0, lives = 3, playerName = 'JOGADOR';
+let gameState = 'title';
+let gameLoop, cdTimer, currentMs;
+let lastLifeThr = 0;
+let savedSnakeLen = 3;
+let notifTmr, lbFrom = 'title';
+
+// ── LEADERBOARD ────────────────────────────────────────────
+function getLB()  { try { return JSON.parse(localStorage.getItem('pv2') || '[]'); } catch { return []; } }
+function saveLB(name, s) {
+  const lb = getLB();
+  const d = new Date();
+  lb.push({ name: (name||'ANÔNIMO').toUpperCase().trim().slice(0,12), score:s,
+    date: `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}` });
+  lb.sort((a,b) => b.score - a.score);
+  lb.splice(20);
+  localStorage.setItem('pv2', JSON.stringify(lb));
+  return lb;
+}
+function renderLB(highlightName, highlightScore) {
+  const lb = getLB();
+  const tbody = document.getElementById('lb-body');
+  const empty = document.getElementById('lb-empty');
+  tbody.innerHTML = '';
+  if (!lb.length) { empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  lb.forEach((e, i) => {
+    const tr = document.createElement('tr');
+    const isMe = e.name === (highlightName||'').toUpperCase().trim() && e.score === highlightScore;
+    if (i===0) tr.className='gold'; else if (i===1) tr.className='silver'; else if (i===2) tr.className='bronze';
+    if (isMe) tr.className='me';
+    tr.innerHTML = `<td class="rc">${i+1}</td><td>${e.name}</td><td class="sc">${e.score}</td><td class="dc">${e.date||''}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// ── RESIZE ─────────────────────────────────────────────────
+function resize() {
+  const maxW = Math.min(window.innerWidth - 16, 360);
+  const maxH = Math.min(window.innerHeight - 210, 360);
+  COLS = Math.floor(maxW / CELL); ROWS = Math.floor(maxH / CELL);
+  W = COLS * CELL; H = ROWS * CELL;
+  canvas.width = W; canvas.height = H;
+  document.getElementById('hud').style.width = W + 'px';
+  if (gameState === 'playing') draw();
+}
+
+// ── SCREENS ────────────────────────────────────────────────
+function showScreen(n) { Object.entries(screens).forEach(([k,el]) => el.classList.toggle('active', k===n)); }
+function hideAll()     { Object.values(screens).forEach(el => el.classList.remove('active')); }
+
+// ── START ──────────────────────────────────────────────────
+function startFresh() {
+  playerName = (document.getElementById('player-name').value.trim() || 'JOGADOR').toUpperCase().slice(0,12);
+  document.getElementById('hud-name').textContent = playerName.length > 9 ? playerName.slice(0,9) : playerName;
+  lives = 3; score = 0; lastLifeThr = 0; savedSnakeLen = 3;
+  scoreEl.textContent = 0;
+  updateHearts();
+  spawnRound();
+}
+
+function buildSnakeBody(len) {
+  // Builds a snake of `len` segments starting at center, extending left then
+  // wrapping down row by row (zigzag) so any length fits the grid.
+  const result = [];
+  const hx = Math.floor(COLS / 2), hy = Math.floor(ROWS / 2);
+  let x = hx, y = hy, goLeft = true;
+  for (let i = 0; i < len; i++) {
+    if (y >= ROWS) break;
+    result.push({ x, y });
+    const nx = goLeft ? x - 1 : x + 1;
+    if (nx < 0 || nx >= COLS) { y++; goLeft = !goLeft; }
+    else x = nx;
+  }
+  return result;
+}
+
+function spawnRound() {
+  snake = buildSnakeBody(savedSnakeLen);
+  dir = nextDir = { x:1, y:0 };
+  placeFood(); hideAll();
+  gameState = 'playing';
+  currentMs = calcMs(score);
+  clearInterval(gameLoop);
+  gameLoop = setInterval(tick, currentMs);
+}
+
+// ── FOOD ───────────────────────────────────────────────────
+function placeFood() {
+  let p;
+  do { p = { x:rnd(COLS), y:rnd(ROWS) }; }
+  while (snake.some(s => s.x===p.x && s.y===p.y));
+  food = p;
+}
+function rnd(n) { return Math.floor(Math.random() * n); }
+
+// ── TICK ───────────────────────────────────────────────────
+function tick() {
+  dir = nextDir;
+  const head = { x:snake[0].x+dir.x, y:snake[0].y+dir.y };
+
+  if (head.x<0 || head.x>=COLS || head.y<0 || head.y>=ROWS || snake.some(s=>s.x===head.x&&s.y===head.y)) {
+    loseLife(); return;
+  }
+
+  snake.unshift(head);
+  if (head.x===food.x && head.y===food.y) {
+    score++;
+    scoreEl.textContent = score;
+
+    // speed update
+    const ni = calcMs(score);
+    if (ni !== currentMs) { currentMs = ni; clearInterval(gameLoop); gameLoop = setInterval(tick, currentMs); }
+
+    // life bonus
+    const thr = Math.floor(score / LIFE_EVERY);
+    if (thr > lastLifeThr) {
+      lastLifeThr = thr; lives++;
+      updateHearts();
+      showNotif('+1 VIDA!', '#00ff66');
+    }
+
+    placeFood();
+  } else {
+    snake.pop();
+  }
+  draw();
+}
+
+// ── LOSE LIFE ──────────────────────────────────────────────
+function loseLife() {
+  clearInterval(gameLoop); gameState = 'dying';
+  savedSnakeLen = snake.length;
+  lives--; updateHearts();
+  flashRed(() => lives <= 0 ? showFinal() : showContinueScreen());
+}
+
+function flashRed(cb) {
+  let n = 0;
+  const t = setInterval(() => {
+    ctx.fillStyle = n%2===0 ? '#ff000055' : 'transparent';
+    ctx.fillRect(0,0,W,H);
+    if (++n >= 6) { clearInterval(t); cb(); }
+  }, 80);
+}
+
+// ── CONTINUE ───────────────────────────────────────────────
+function showContinueScreen() {
+  showScreen('continue');
+  let rem = CD_START;
+  cdNum.textContent = rem; setCountdownColor(rem);
+  cdTimer = setInterval(() => {
+    rem--; cdNum.textContent = rem; setCountdownColor(rem);
+    if (rem <= 0) { clearInterval(cdTimer); showFinal(); }
+  }, 1000);
+}
+function setCountdownColor(n) { cdNum.style.color = n>5 ? '#ff0' : n>2 ? '#f80' : '#f00'; }
+function doContinue() { clearInterval(cdTimer); spawnRound(); }
+function doGiveUp()   { clearInterval(cdTimer); showFinal(); }
+
+// ── FINAL ──────────────────────────────────────────────────
+function showFinal() {
+  gameState = 'final';
+  const lb   = saveLB(playerName, score);
+  const rank = lb.findIndex(e => e.name===playerName && e.score===score);
+  document.getElementById('final-name').textContent  = playerName;
+  document.getElementById('final-score').textContent = score;
+  document.getElementById('final-rank').textContent  = rank >= 0 ? `${rank+1}º LUGAR NO RANKING` : 'FORA DO TOP 20';
+  document.getElementById('final-best').textContent  = `RECORDE: ${lb[0]?.score || 0}`;
+  showScreen('final');
+}
+
+// ── NOTIF ──────────────────────────────────────────────────
+function showNotif(txt, color) {
+  clearTimeout(notifTmr);
+  notifEl.textContent = txt;
+  notifEl.style.color = color;
+  notifEl.style.textShadow = `0 0 20px ${color}`;
+  notifEl.style.opacity = '1';
+  notifTmr = setTimeout(() => { notifEl.style.opacity = '0'; }, 1400);
+}
+
+// ── DRAW ───────────────────────────────────────────────────
+function draw() {
+  ctx.fillStyle = '#050510'; ctx.fillRect(0,0,W,H);
+
+  ctx.strokeStyle = '#ffffff05'; ctx.lineWidth = 0.5;
+  for (let x=0;x<=COLS;x++) { ctx.beginPath(); ctx.moveTo(x*CELL,0); ctx.lineTo(x*CELL,H); ctx.stroke(); }
+  for (let y=0;y<=ROWS;y++) { ctx.beginPath(); ctx.moveTo(0,y*CELL); ctx.lineTo(W,y*CELL); ctx.stroke(); }
+
+  const fx=food.x*CELL+CELL/2, fy=food.y*CELL+CELL/2;
+  ctx.shadowBlur=16; ctx.shadowColor='#f00';
+  ctx.fillStyle='#ff3333';
+  ctx.beginPath(); ctx.arc(fx,fy,CELL/2-2,0,Math.PI*2); ctx.fill();
+  ctx.shadowBlur=0;
+
+  snake.forEach((seg,i) => {
+    const ratio = 1 - i/snake.length;
+    const alpha = Math.round(55+ratio*200).toString(16).padStart(2,'0');
+    ctx.fillStyle = '#00ff66'+alpha;
+    ctx.shadowBlur = i===0 ? 14 : 0; ctx.shadowColor='#00ff66';
+    const pad = i===0 ? 1 : 2;
+    ctx.beginPath();
+    ctx.roundRect(seg.x*CELL+pad, seg.y*CELL+pad, CELL-pad*2, CELL-pad*2, 3);
+    ctx.fill();
+  });
+  ctx.shadowBlur=0;
+}
+
+// ── HEARTS ─────────────────────────────────────────────────
+function updateHearts() {
+  livesWrap.innerHTML = '';
+  const show = Math.min(lives, 9);
+  for (let i=0;i<show;i++) {
+    const s = document.createElement('span');
+    s.className='heart'; s.textContent='❤️'; livesWrap.appendChild(s);
+  }
+  if (lives > 9) {
+    const x = document.createElement('span');
+    x.style.cssText='color:#ff0;font-size:.65rem;font-weight:bold';
+    x.textContent = `+${lives-9}`; livesWrap.appendChild(x);
+  }
+}
+
+// ── INPUT ──────────────────────────────────────────────────
+let touchStart = null;
+canvas.addEventListener('touchstart', e => { e.preventDefault(); touchStart={x:e.touches[0].clientX,y:e.touches[0].clientY}; }, {passive:false});
+canvas.addEventListener('touchend', e => {
+  e.preventDefault(); if (!touchStart) return;
+  const dx=e.changedTouches[0].clientX-touchStart.x, dy=e.changedTouches[0].clientY-touchStart.y;
+  touchStart=null;
+  if (Math.abs(dx)<10&&Math.abs(dy)<10) return;
+  if (Math.abs(dx)>Math.abs(dy)) setDir(dx>0?1:-1,0); else setDir(0,dy>0?1:-1);
+}, {passive:false});
+
+screens.continue.addEventListener('touchstart', e => {
+  const ok=['screen-continue','cd-number','continue-text','go-text','credit-hint'];
+  if (ok.includes(e.target.id)||e.target===screens.continue) { e.preventDefault(); doContinue(); }
+}, {passive:false});
+
+document.addEventListener('keydown', e => {
+  const map={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]};
+  const v=map[e.key]; if (v) { e.preventDefault(); setDir(v[0],v[1]); }
+  if (e.key==='Enter'&&gameState==='dying') doContinue();
+});
+
+document.querySelectorAll('.db').forEach(btn => {
+  const dm={UP:[0,-1],DOWN:[0,1],LEFT:[-1,0],RIGHT:[1,0]};
+  const h = e => { e.preventDefault(); const v=dm[btn.dataset.dir]; setDir(v[0],v[1]); };
+  btn.addEventListener('touchstart',h,{passive:false});
+  btn.addEventListener('mousedown',h);
+});
+
+function setDir(x,y) {
+  if (gameState!=='playing') return;
+  if (x!==0&&dir.x!==0) return;
+  if (y!==0&&dir.y!==0) return;
+  nextDir={x,y};
+}
+
+// ── BUTTONS ────────────────────────────────────────────────
+document.getElementById('btn-play').addEventListener('click', startFresh);
+document.getElementById('btn-tap').addEventListener('click', doContinue);
+document.getElementById('btn-giveup').addEventListener('click', doGiveUp);
+document.getElementById('btn-restart').addEventListener('click', () => showScreen('title'));
+document.getElementById('btn-lb-open').addEventListener('click', () => { lbFrom='title'; renderLB(); showScreen('lb'); });
+document.getElementById('btn-lb-final').addEventListener('click', () => { lbFrom='final'; renderLB(playerName,score); showScreen('lb'); });
+document.getElementById('btn-lb-back').addEventListener('click', () => showScreen(lbFrom));
+
+// ── INIT ───────────────────────────────────────────────────
+window.addEventListener('resize', resize);
+resize();
+</script>
+</body>
+</html>
